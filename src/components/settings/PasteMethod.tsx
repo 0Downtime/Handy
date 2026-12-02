@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Dropdown } from "../ui/Dropdown";
+import { Dropdown, type DropdownOption } from "../ui/Dropdown";
 import { SettingContainer } from "../ui/SettingContainer";
 import { Input } from "../ui/Input";
 import { useSettings } from "../../hooks/useSettings";
@@ -23,29 +23,42 @@ export const PasteMethodSetting: React.FC<PasteMethodProps> = React.memo(
     const { getSetting, updateSetting, isUpdating } = useSettings();
     const osType = useOsType();
 
+    const selectedMethod = (getSetting("paste_method") ||
+      "ctrl_v") as PasteMethod;
+
     const getPasteMethodOptions = (osType: string) => {
       const mod = osType === "macos" ? "Cmd" : "Ctrl";
 
-      const options = [
+      const options: DropdownOption[] = [
         {
           value: "ctrl_v",
           label: t("settings.advanced.pasteMethod.options.clipboard", {
             modifier: mod,
           }),
         },
-        {
+      ];
+
+      // Direct input is not offered on macOS, but keep an existing/manual
+      // selection visible so the UI accurately represents the saved setting.
+      if (osType !== "macos" || selectedMethod === "direct") {
+        options.push({
           value: "direct",
           label: t("settings.advanced.pasteMethod.options.direct"),
-        },
-        {
-          value: "direct_compatibility",
-          label: t("settings.advanced.pasteMethod.options.directCompatibility"),
-        },
-        {
-          value: "none",
-          label: t("settings.advanced.pasteMethod.options.none"),
-        },
-      ];
+          disabled: osType === "macos",
+        });
+      }
+
+      // Our fork's slow-typing VDI workaround (Horizon et al): offered on all
+      // platforms, including macOS where plain direct input is unreliable.
+      options.push({
+        value: "direct_compatibility",
+        label: t("settings.advanced.pasteMethod.options.directCompatibility"),
+      });
+
+      options.push({
+        value: "none",
+        label: t("settings.advanced.pasteMethod.options.none"),
+      });
 
       // Add Shift+Insert and Ctrl+Shift+V options for Windows and Linux only
       if (osType === "windows" || osType === "linux") {
@@ -76,8 +89,6 @@ export const PasteMethodSetting: React.FC<PasteMethodProps> = React.memo(
       return options;
     };
 
-    const selectedMethod = (getSetting("paste_method") ||
-      "ctrl_v") as PasteMethod;
     const externalScriptPath = getSetting("external_script_path") || "";
     const slowDirectDelayMs = getSetting("slow_direct_typing_delay_ms") ?? 15;
 
